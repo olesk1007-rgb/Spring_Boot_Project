@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <title>BookNest — Бібліотека</title>
+  <link rel="stylesheet"
+        href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
+  <link rel="stylesheet"
+        href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css">
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+  <style>
+    body { background: #0d1117; color: #e6edf3; font-family: 'Segoe UI', sans-serif; }
+    .topbar { background: #161b22; border-bottom: 1px solid #30363d; padding: 14px 30px; }
+    .topbar .brand { color: #58a6ff; font-size: 1.3rem; font-weight: 700; }
+    .search-box { background: #21262d; border: 1px solid #30363d; color: #e6edf3;
+                  border-radius: 8px; padding: 10px 16px; width: 400px; }
+    .search-box:focus { outline: none; border-color: #58a6ff; background: #21262d; color: #e6edf3; }
+    .book-card { background: #161b22; border: 1px solid #30363d; border-radius: 12px;
+                 padding: 20px; transition: 0.3s; cursor: pointer; }
+    .book-card:hover { border-color: #58a6ff; transform: translateY(-3px);
+                       box-shadow: 0 8px 24px rgba(88,166,255,0.12); }
+    .book-card .author { color: #8b949e; font-size: 0.85rem; }
+    .badge-genre { background: rgba(88,166,255,0.15); color: #58a6ff;
+                   border: 1px solid rgba(88,166,255,0.3); border-radius: 20px;
+                   padding: 2px 10px; font-size: 0.8rem; }
+    .cost-badge { background: rgba(74,222,128,0.15); color: #4ade80; border-radius: 6px;
+                  padding: 2px 8px; font-size: 0.85rem; }
+    .points-pill { background: #fbbf24; color: #0f2027; border-radius: 20px;
+                   padding: 4px 14px; font-weight: 700; font-size: 0.9rem; }
+    .modal-content { background: #161b22; border: 1px solid #30363d; color: #e6edf3; }
+    .modal-header { border-bottom: 1px solid #30363d; }
+    .annotation-box { background: #0d1117; border-left: 3px solid #58a6ff;
+                      padding: 14px; border-radius: 6px; font-size: 0.9rem;
+                      max-height: 200px; overflow-y: auto; }
+    .stars { color: #fbbf24; }
+    .rent-btn { background: #238636; border: none; color: #fff; border-radius: 8px; }
+    .rent-btn:hover { background: #2ea043; color: #fff; }
+  </style>
+</head>
+<body>
+
+<div class="topbar d-flex justify-content-between align-items-center">
+  <div class="d-flex align-items-center gap-3">
+    <span class="brand"><i class="bi bi-book-half me-2"></i>BookNest</span>
+    <input type="text" id="searchInput" class="search-box"
+           placeholder="Пошук книги або автора...">
+    <button class="btn btn-sm btn-primary rounded-pill px-3"
+            onclick="searchBooks()">
+      <i class="bi bi-search"></i>
+    </button>
+  </div>
+  <div class="d-flex align-items-center gap-3">
+    <span class="points-pill">
+      <i class="bi bi-star-fill me-1"></i>
+      <span th:text="${reader.readingPoints}">1500</span> балів
+    </span>
+    <a th:href="@{/cabinet(email=${reader.email})}"
+       class="btn btn-sm btn-outline-light rounded-pill">
+      <i class="bi bi-person-circle me-1"></i>
+      <span th:text="${reader.username}">User</span>
+    </a>
+    <a href="/" class="btn btn-sm btn-outline-danger rounded-pill">
+      <i class="bi bi-box-arrow-right"></i>
+    </a>
+  </div>
+</div>
+
+<div class="container py-4">
+  <div id="resultsSection">
+    <p class="text-secondary text-center py-5">
+      <i class="bi bi-search fs-1 d-block mb-2"></i>
+      Введіть запит для пошуку книг з Open Library
+    </p>
+  </div>
+</div>
+
+<!-- Модальне вікно книги -->
+<div class="modal fade" id="bookModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered modal-lg">
+    <div class="modal-content shadow">
+      <div class="modal-header">
+        <h5 class="modal-title fw-bold" id="modalTitle"></h5>
+        <button type="button" class="btn-close btn-close-white"
+                data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="row">
+          <div class="col-md-6">
+            <p class="text-secondary small mb-1">Автор</p>
+            <p class="fw-semibold" id="modalAuthor"></p>
+            <p class="text-secondary small mb-1 mt-2">Рік / Сторінок</p>
+            <p id="modalMeta"></p>
+            <p class="text-secondary small mb-1 mt-2">Вартість оренди</p>
+            <p><span class="cost-badge" id="modalCost"></span></p>
+            <p class="text-secondary small mb-1 mt-2">Середній рейтинг</p>
+            <p class="stars" id="modalRating"></p>
+            <hr style="border-color: #30363d;">
+            <p class="text-secondary small mb-2">Орендувати на:</p>
+            <div class="btn-group mb-3" id="daysGroup">
+              <button class="btn btn-sm btn-outline-light days-btn"
+                      data-days="7">7 днів</button>
+              <button class="btn btn-sm btn-outline-light days-btn"
+                      data-days="14">14 днів</button>
+              <button class="btn btn-sm btn-outline-light days-btn"
+                      data-days="30">30 днів</button>
+            </div>
+            <p class="text-secondary small" id="rentCostPreview"></p>
+            <button class="btn rent-btn w-100 mt-1" onclick="rentBook()">
+              <i class="bi bi-bookmark-plus me-1"></i>Орендувати
+            </button>
+          </div>
+          <div class="col-md-6">
+            <p class="text-secondary small mb-2">Анотація</p>
+            <div class="annotation-box" id="modalAnnotation">
+              Завантаження...
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script
+        src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js">
+</script>
+<script th:inline="javascript">
+  const readerEmail = /*[[${reader.email}]]*/ '';
+  const bookModal = new bootstrap.Modal(document.getElementById('bookModal'));
+  let currentBookKey = null;
+  let selectedDays = 7;
+  let currentCostPerDay = 0;
+
+  function searchBooks() {
+    const q = document.getElementById('searchInput').value.trim();
+    if (!q) { alert('Введіть запит!'); return; }
+
+    document.getElementById('resultsSection').innerHTML =
+        '<p class="text-center text-secondary py-4">Пошук...</p>';
+
+    fetch('/api/books/search?query=' + encodeURIComponent(q))
+        .then(r => {
+            console.log('Status:', r.status);
+            return r.json();
+        })
+        .then(books => {
+            console.log('Books received:', books);  // ← покаже що прийшло
+            if (!books.length) {
+                document.getElementById('resultsSection').innerHTML =
+                    '<p class="text-center text-secondary py-4">Нічого не знайдено</p>';
+                return;
+            }
+            document.getElementById('resultsSection').innerHTML =
+                '<div class="row g-3" id="booksGrid"></div>';
+            const grid = document.getElementById('booksGrid');
+            books.forEach(b => {
+                const col = document.createElement('div');
+                col.className = 'col-md-6 col-lg-4';
+                const key = b.bookKey.replace(/\//g, '-');
+                col.innerHTML = '<div class="book-card h-100" onclick="openBook(\'' + key + '\',\'' +
+                    b.title.replace(/'/g, "\\'") + '\',\'' +
+                    (b.author || 'Невідомо').replace(/'/g, "\\'") + '\',' + b.rentCostPerDay + ')">' +
+                    '<h6 class="fw-bold mb-1">' + b.title + '</h6>' +
+                    '<p class="author mb-2">' + (b.author || 'Невідомо') + '</p>' +
+                    '<div class="d-flex justify-content-between align-items-center">' +
+                    '<span class="badge-genre">' + (b.firstPublishYear || '?') + '</span>' +
+                    '<span class="cost-badge"><i class="bi bi-star-fill me-1"></i>' + b.rentCostPerDay + ' б/день</span>' +
+                    '</div></div>';
+                grid.appendChild(col);
+            });
+        })
+        .catch(err => {
+            console.error('Fetch error:', err);
+            document.getElementById('resultsSection').innerHTML =
+                '<p class="text-center text-danger py-4">Помилка: ' + err.message + '</p>';
+        });
+}
+
+  function openBook(encodedKey, title, author, costPerDay) {
+    currentBookKey = encodedKey;
+    currentCostPerDay = costPerDay;
+    selectedDays = 7;
+    document.getElementById('modalTitle').innerText = title;
+    document.getElementById('modalAuthor').innerText = author;
+    document.getElementById('modalAnnotation').innerText = 'Завантаження...';
+    updateRentPreview();
+    bookModal.show();
+    fetch('/api/books/' + encodedKey)
+      .then(r => r.json())
+      .then(d => {
+        document.getElementById('modalMeta').innerText =
+          (d.firstPublishYear || '?') + ' р. / ' + (d.pages || '?') + ' стор.';
+        document.getElementById('modalCost').innerText = d.rentCostPerDay + ' балів/день';
+        document.getElementById('modalRating').innerText =
+          d.averageRating ? '★'.repeat(Math.round(d.averageRating)) +
+          ' (' + d.averageRating.toFixed(1) + ')' : 'Без оцінок';
+        document.getElementById('modalAnnotation').innerText =
+          d.annotation || 'Анотація відсутня';
+        currentCostPerDay = d.rentCostPerDay;
+        updateRentPreview();
+      });
+  }
+
+  document.querySelectorAll('.days-btn').forEach(btn => {
+    btn.addEventListener('click', function() {
+      document.querySelectorAll('.days-btn').forEach(b => b.classList.remove('active','btn-light'));
+      this.classList.add('active','btn-light');
+      selectedDays = parseInt(this.dataset.days);
+      updateRentPreview();
+    });
+  });
+
+  function updateRentPreview() {
+    document.getElementById('rentCostPreview').innerText =
+      'Буде списано: ' + (currentCostPerDay * selectedDays) + ' балів';
+  }
+
+  function rentBook() {
+    fetch('/rent?email=' + readerEmail +
+          '&bookKey=' + currentBookKey.replace(/-/g, '/') +
+          '&days=' + selectedDays, { method: 'POST' })
+      .then(r => r.ok
+        ? r.text().then(t => Swal.fire('Успішно!', t, 'success')
+            .then(() => location.reload()))
+        : r.text().then(t => Swal.fire('Помилка', t, 'warning')));
+  }
+
+  document.getElementById('searchInput').addEventListener('keydown', e => {
+    if (e.key === 'Enter') searchBooks();
+  });
+</script>
+</body>
+</html>
